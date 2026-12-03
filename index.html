@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>¿Va a haber bici?</title>
+  <meta name="description" content="Pronóstico en vivo de bicis y lugares en las estaciones de Ecobici, con plan de rebalanceo.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='16' cy='42' r='12' fill='none' stroke='%23e34948' stroke-width='6'/%3E%3Ccircle cx='48' cy='42' r='12' fill='none' stroke='%232a78d6' stroke-width='6'/%3E%3Cpath d='M16 42 L28 20 L40 42 M28 20 h14 L48 42' fill='none' stroke='%230b0b0b' stroke-width='5' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Manrope:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="estilos.css?v=21">
+</head>
+<body>
+  <header class="barra">
+    <div class="marca"><h1>¿Va a haber bici?</h1></div>
+    <nav class="pestanas" role="tablist" aria-label="Secciones">
+      <button role="tab" data-tab="vivo" aria-selected="true">En vivo</button>
+      <button role="tab" data-tab="viaje">Tu viaje</button>
+      <button role="tab" data-tab="operador">Camiones</button>
+      <button role="tab" data-tab="pulso">Pulso</button>
+      <button role="tab" data-tab="atina">¿Le atina?</button>
+    </nav>
+    <span class="vivo" id="indicador"><i></i><span id="actualizado">Cargando</span></span>
+  </header>
+
+  <main class="contenido">
+    <div id="mapa" aria-label="Mapa de estaciones de Ecobici"></div>
+
+    <aside class="panel" id="panel">
+      <!-- ===================== EN VIVO ===================== -->
+      <section data-panel="vivo">
+        <div id="cerrado"></div>
+        <p class="titular" id="titular">Leyendo el feed de Ecobici…</p>
+        <div class="kpis" id="kpis"></div>
+        <div class="control">
+          <span class="etq">Colorear el mapa por</span>
+          <div class="segmentado" id="modo-color">
+            <button data-modo="riesgo" class="activo">Riesgo 1 h</button>
+            <button data-modo="bicis">Bicis ahora</button>
+            <button data-modo="segmento">Tipo</button>
+          </div>
+        </div>
+        <div class="leyenda" id="leyenda-vivo"></div>
+        <div id="detalle" class="detalle oculto"></div>
+        <div id="listas">
+          <h3>Se quedan sin bicis</h3>
+          <ol class="lista" id="lista-vaciar"></ol>
+          <h3>Se quedan sin lugares</h3>
+          <ol class="lista" id="lista-llenar"></ol>
+        </div>
+      </section>
+
+      <!-- ===================== VIAJE ===================== -->
+      <section data-panel="viaje" hidden>
+        <h2>Tu viaje</h2>
+        <p class="nota">Escribe o toca dos estaciones en el mapa. Te digo qué tan probable es encontrar bici al salir y lugar al llegar.</p>
+        <label class="campo"><span>Origen</span><input id="origen" list="lista-estaciones" placeholder="Ej. Reforma" autocomplete="off"></label>
+        <label class="campo"><span>Destino</span><input id="destino" list="lista-estaciones" placeholder="Ej. Polanco" autocomplete="off"></label>
+        <datalist id="lista-estaciones"></datalist>
+        <label class="campo"><span>Salgo en <b id="salgo-txt">5 min</b></span>
+          <input type="range" id="salgo" min="0" max="60" step="5" value="5"></label>
+        <div id="resultado-viaje"></div>
+      </section>
+
+      <!-- ===================== OPERADOR ===================== -->
+      <section data-panel="operador" hidden>
+        <h2>Plan para los camiones</h2>
+        <p class="nota">Cada camión recoge donde sobran bicis y las deja donde van a faltar en las próximas 2 horas. Las prioridades salen del pronóstico.</p>
+        <label class="campo"><span>Camiones <b id="cam-txt">3</b></span><input type="range" id="camiones" min="1" max="8" value="3"></label>
+        <label class="campo"><span>Bicis por camión <b id="capc-txt">20</b></span><input type="range" id="capacidad" min="8" max="30" step="2" value="20"></label>
+        <label class="campo"><span>Paradas por camión <b id="par-txt">6</b></span><input type="range" id="paradas" min="2" max="10" value="6"></label>
+        <div class="comparacion" id="comparacion"></div>
+        <h3>Rutas</h3>
+        <ol class="rutas" id="rutas"></ol>
+      </section>
+
+      <!-- ===================== PULSO ===================== -->
+      <section data-panel="pulso" hidden>
+        <h2>Un día laboral típico</h2>
+        <div class="reloj"><span id="pulso-hora">08:00</span><button id="play" class="boton">Reproducir</button></div>
+        <input type="range" id="pulso-slider" min="0" max="23" value="8" aria-label="Hora del día">
+        <div class="lienzo"><canvas id="graf-pulso" height="120"></canvas></div>
+        <p class="nota" id="pulso-texto"></p>
+        <div class="control">
+          <span class="etq">Ver</span>
+          <div class="segmentado" id="modo-pulso">
+            <button data-modo="flujo" class="activo">Flujo por hora</button>
+            <button data-modo="markov">Imanes y fuentes</button>
+            <button data-modo="segmento">Tipos</button>
+          </div>
+        </div>
+        <div id="pulso-leyenda" class="leyenda"></div>
+        <div id="pulso-explica"></div>
+      </section>
+
+      <!-- ===================== ATINA ===================== -->
+      <section data-panel="atina" hidden>
+        <h2>¿Qué tan bien le atina?</h2>
+        <h3>En vivo: lo que dijo contra lo que pasó</h3>
+        <div id="vivo-desempeno"></div>
+        <div class="lienzo"><canvas id="graf-calibracion" height="230"></canvas></div>
+        <h3>Prueba histórica · mayo a octubre de 2026</h3>
+        <p class="nota">Error al pronosticar salidas y llegadas por estación una hora antes. Menos es mejor. La línea punteada es el piso del azar: ni sabiendo la tasa exacta se puede bajar de ahí.</p>
+        <div class="lienzo"><canvas id="graf-modelos" height="250"></canvas></div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="pie">
+    Datos: <a href="https://ecobici.cdmx.gob.mx/datos-abiertos/" target="_blank" rel="noopener">Ecobici datos abiertos</a> y feed GBFS ·
+    Clima: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) ·
+    Proyecto final, Diplomado en Ciencia de Datos · No es una app oficial de Ecobici
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="app.js?v=21"></script>
+</body>
+</html>
